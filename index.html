@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diario de comida y sensaciones</title>
+<style>
+:root{--ink:#243b47;--line:#b9c6cc;--bg:#f3f6f7;--acc:#2f7d6d;--accl:#d8efe9;--card:#fff}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:var(--bg);font-size:16px}
+header{position:sticky;top:0;z-index:5;background:var(--ink);color:#fff;padding:10px 12px}
+header h1{font-size:17px;margin:0 0 8px;letter-spacing:.5px}
+.bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.bar input[type=date]{font-size:16px;padding:6px;border-radius:6px;border:0}
+button{font:inherit;cursor:pointer}
+.btn{background:#fff;color:var(--ink);border:0;border-radius:6px;padding:7px 10px;font-size:14px}
+.btn.pri{background:var(--acc);color:#fff}
+main{max-width:980px;margin:0 auto;padding:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+.card h2{margin:0 0 8px;font-size:15px;letter-spacing:.5px;color:var(--ink)}
+label.f{display:block;font-size:13px;font-weight:600;margin:6px 0 2px}
+input[type=text],input[type=time],input[type=number],textarea{width:100%;font:inherit;padding:8px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink)}
+textarea{min-height:64px;resize:vertical}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;padding:7px 12px;font-size:14px;user-select:none}
+.chip.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.hunger{display:flex;gap:5px}
+.hunger .chip{padding:7px 0;flex:1;text-align:center;border-radius:8px}
+.hint{font-size:12px;color:#5c7380;display:flex;justify-content:space-between}
+.moods{display:flex;gap:6px}
+.moods .chip{font-size:24px;padding:4px 10px;border-radius:10px;line-height:1.2}
+.meal{border-left:6px solid var(--acc)}
+.meal .head{display:flex;justify-content:space-between;align-items:center}
+.sym{overflow-x:auto}
+table.symt{border-collapse:collapse;width:100%;min-width:560px}
+.symt th,.symt td{border:1px solid var(--line);padding:4px;text-align:center;font-size:12px}
+.symt td.l{text-align:left;font-weight:600;white-space:nowrap}
+.symt td.c{cursor:pointer}
+.symt td.c.on{background:var(--accl);font-weight:700;color:var(--acc);font-size:18px}
+.stepper{display:flex;align-items:center;gap:8px}
+.stepper button{width:40px;height:40px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:20px}
+.stepper span{min-width:30px;text-align:center;font-size:20px;font-weight:700}
+.sub{font-size:13px;color:#5c7380}
+dialog{border:0;border-radius:12px;max-width:520px;width:92%;padding:16px}
+dialog::backdrop{background:rgba(0,0,0,.4)}
+.toast{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:8px 14px;border-radius:20px;font-size:14px;opacity:0;transition:.3s;pointer-events:none}
+.toast.show{opacity:1}
+.sw{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:4px;vertical-align:-1px;border:1px solid #0003}
+</style>
+</head>
+<body>
+<header>
+  <h1>DAILY FOOD &amp; FEELINGS DIARY</h1>
+  <div class="bar">
+    <button class="btn" id="prev">◀</button>
+    <input type="date" id="date">
+    <button class="btn" id="next">▶</button>
+    <button class="btn" id="today">Hoy</button>
+    <span style="flex:1"></span>
+    <button class="btn pri" id="expDay">⬇ Word (este día)</button>
+    <button class="btn" id="menu">⋯ Más</button>
+  </div>
+</header>
+
+<main id="app"></main>
+<div class="toast" id="toast"></div>
+
+<dialog id="dlg">
+  <h3 style="margin-top:0">Exportar y copia de seguridad</h3>
+  <p class="sub">Todo se guarda solo en este navegador. Descarga una copia de vez en cuando.</p>
+  <div class="row" style="grid-template-columns:1fr 1fr">
+    <div><label class="f">Desde</label><input type="date" id="from"></div>
+    <div><label class="f">Hasta</label><input type="date" id="to"></div>
+  </div>
+  <p style="display:flex;flex-direction:column;gap:8px">
+    <button class="btn pri" id="expRange">⬇ Word de ese rango de días</button>
+    <button class="btn pri" id="expAll">⬇ Word con TODOS los días</button>
+    <button class="btn" id="expCsv">⬇ Excel / CSV (todos los días)</button>
+    <button class="btn" id="print">🖨 Imprimir / guardar PDF (este día)</button>
+    <button class="btn" id="bk">💾 Copia de seguridad (.json)</button>
+    <button class="btn" id="rs">📂 Restaurar copia de seguridad</button>
+    <button class="btn" id="copyPrev">📋 Copiar objetivo y vitaminas del día anterior</button>
+    <button class="btn" id="del" style="color:#b00020">🗑 Borrar este día</button>
+  </p>
+  <input type="file" id="file" accept=".json" hidden>
+  <button class="btn" onclick="dlg.close()">Cerrar</button>
+</dialog>
+
+<script>
+const REASONS=["Cravings","Schedule","Need fuel","Bored","Social","Starving"];
+const SYMS=["Bloating","Cravings","Foggy mind","Sluggish","Stomach","Pain","Gassy","Strong","Focused","Energetic"];
+const MOODS=["😄","🙂","😐","🙁","😞"];
+const COLOURS=[["Orange","#f28c28"],["Yellow","#f2d21b"],["Green","#3aa655"],["White","#ffffff"],["Purple","#7b4fa6"],["Red","#d83a3a"]];
+const SLEEP=["Poor","So-so","Good","Great"];
+const DAYS=["M","T","W","T","F","S","S"];
+const KEY="foodDiary.v1";
+const NMEALS=5;
+const $=s=>document.querySelector(s);
+
+/* ---------- storage ---------- */
+let mem={};
+function load(){try{return JSON.parse(localStorage.getItem(KEY)||"{}")}catch(e){return mem}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){mem=db}}
+let db=load();
+const iso=d=>{const z=new Date(d.getTime()-d.getTimezoneOffset()*6e4);return z.toISOString().slice(0,10)};
+let cur=iso(new Date());
+const blank=date=>({date,wake:"",bed:"",sleep:"",goal:"",
+  meals:Array.from({length:NMEALS},()=>({ate:"",time:"",why:[],hunger:0,mood:-1,s0:Array(10).fill(false),s1:Array(10).fill(false),notes:""})),
+  veg:0,fruit:0,water:"",vit:"",colours:[],wins:"",chal:"",tomorrow:""});
+function day(){if(!db[cur])db[cur]=blank(cur);return db[cur]}
+function hasData(d){return JSON.stringify(d)!==JSON.stringify(blank(d.date))}
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("show");setTimeout(()=>e.classList.remove("show"),1800)}
+function dayLetter(date){const g=new Date(date+"T12:00:00").getDay();return (g+6)%7}
+const dayName=date=>["Lunes","Martes","Miércoles","Jueves","Viernes","Sábado","Domingo"][dayLetter(date)];
+
+/* ---------- render ---------- */
+function chip(label,on,attrs){return `<button type="button" class="chip${on?" on":""}" ${attrs}>${label}</button>`}
+function render(){
+  const d=day();$("#date").value=cur;
+  let h=`
+  <div class="card">
+    <div class="row">
+      <div><label class="f">Día</label><div style="font-size:18px;font-weight:700">${dayName(cur)}</div></div>
+      <div><label class="f">WAKE TIME</label><input type="time" data-k="wake" value="${esc(d.wake)}"></div>
+      <div><label class="f">BEDTIME</label><input type="time" data-k="bed" value="${esc(d.bed)}"></div>
+    </div>
+    <label class="f">SLEEP QUALITY</label>
+    <div class="chips">${SLEEP.map(s=>chip(s,d.sleep===s,`data-sleep="${s}"`)).join("")}</div>
+    <label class="f">TODAY'S NUTRITION GOAL</label>
+    <input type="text" data-k="goal" value="${esc(d.goal)}" placeholder="p. ej. Beber más agua, no picar entre horas…">
+  </div>`;
+  d.meals.forEach((m,i)=>{
+    h+=`<div class="card meal"><div class="head"><h2>MEAL ${i+1}</h2>
+      <div style="width:130px"><input type="time" data-m="${i}" data-f="time" value="${esc(m.time)}"></div></div>
+      <label class="f">WHAT I ATE</label>
+      <textarea data-m="${i}" data-f="ate" placeholder="Qué comí…">${esc(m.ate)}</textarea>
+      <label class="f">I ATE BECAUSE</label>
+      <div class="chips">${REASONS.map(r=>chip(r,m.why.includes(r),`data-m="${i}" data-why="${r}"`)).join("")}</div>
+      <label class="f">HUNGER SCALE (before eating)</label>
+      <div class="hunger">${[1,2,3,4,5,6,7].map(n=>chip(n,m.hunger===n,`data-m="${i}" data-hunger="${n}"`)).join("")}</div>
+      <div class="hint"><span>Not hungry</span><span>Starving!</span></div>
+      <label class="f">MOOD (before eating)</label>
+      <div class="moods">${MOODS.map((e,j)=>chip(e,m.mood===j,`data-m="${i}" data-mood="${j}"`)).join("")}</div>
+      <label class="f">HOW I FELT (toca para marcar)</label>
+      <div class="sym"><table class="symt"><tr><th></th>${SYMS.map(s=>`<th>${s}</th>`).join("")}</tr>
+        ${["Directly after","2-3 hours after"].map((l,w)=>`<tr><td class="l">${l}</td>${SYMS.map((s,k)=>`<td class="c${m["s"+w][k]?" on":""}" data-m="${i}" data-w="${w}" data-k="${k}">${m["s"+w][k]?"✓":""}</td>`).join("")}</tr>`).join("")}
+      </table></div>
+      <label class="f">OTHER NOTES</label>
+      <textarea data-m="${i}" data-f="notes" style="min-height:44px">${esc(m.notes)}</textarea>
+    </div>`;
+  });
+  const stp=(k,t)=>`<div><label class="f">${t}</label><div class="stepper"><button data-st="${k}" data-d="-1">−</button><span>${d[k]}</span><button data-st="${k}" data-d="1">+</button></div></div>`;
+  h+=`<div class="card"><h2>TOTALS</h2><div class="row">
+      ${stp("veg","VEGETABLE SERVINGS")}${stp("fruit","FRUIT SERVINGS")}
+      <div><label class="f">WATER INTAKE</label><input type="text" data-k="water" value="${esc(d.water)}" placeholder="p. ej. 2 L"></div>
+      <div><label class="f">VITAMINS</label><div class="chips">${chip("Yes",d.vit==="Yes",'data-vit="Yes"')}${chip("No",d.vit==="No",'data-vit="No"')}</div></div>
+    </div>
+    <label class="f">FRUIT &amp; VEGETABLE COLOURS</label>
+    <div class="chips">${COLOURS.map(([c,hex])=>chip(`<span class="sw" style="background:${hex}"></span>${c}`,d.colours.includes(c),`data-col="${c}"`)).join("")}</div>
+  </div>
+  <div class="card"><h2>REFLECTION</h2>
+    <label class="f">NUTRITION WINS TODAY</label><textarea data-k="wins">${esc(d.wins)}</textarea>
+    <label class="f">CHALLENGES &amp; LEARNING</label><textarea data-k="chal">${esc(d.chal)}</textarea>
+    <label class="f">HOW WILL YOU UP YOUR NUTRITION GAME TOMORROW?</label><textarea data-k="tomorrow">${esc(d.tomorrow)}</textarea>
+  </div>`;
+  const keep=window.scrollY;$("#app").innerHTML=h;window.scrollTo(0,keep);
+}
+
+/* ---------- events ---------- */
+const app=$("#app");
+const tog=(a,v)=>{const i=a.indexOf(v);i<0?a.push(v):a.splice(i,1)};
+app.addEventListener("input",e=>{
+  const t=e.target,d=day();
+  if(t.dataset.f){d.meals[t.dataset.m][t.dataset.f]=t.value}
+  else if(t.dataset.k){d[t.dataset.k]=t.value}
+  save();
+});
+app.addEventListener("click",e=>{
+  const t=e.target.closest("[data-sleep],[data-why],[data-hunger],[data-mood],td.c,[data-st],[data-vit],[data-col]");
+  if(!t)return;const d=day(),D=t.dataset;
+  if(D.sleep!==undefined)d.sleep=d.sleep===D.sleep?"":D.sleep;
+  else if(D.why)tog(d.meals[D.m].why,D.why);
+  else if(D.hunger)d.meals[D.m].hunger=d.meals[D.m].hunger==+D.hunger?0:+D.hunger;
+  else if(D.mood!==undefined)d.meals[D.m].mood=d.meals[D.m].mood==+D.mood?-1:+D.mood;
+  else if(D.w!==undefined){const a=d.meals[D.m]["s"+D.w];a[D.k]=!a[D.k]}
+  else if(D.st){d[D.st]=Math.max(0,d[D.st]+ +D.d)}
+  else if(D.vit)d.vit=d.vit===D.vit?"":D.vit;
+  else if(D.col)tog(d.colours,D.col);
+  save();render();
+});
+const go=date=>{cur=date;render()};
+const shift=n=>{const x=new Date(cur+"T12:00:00");x.setDate(x.getDate()+n);go(iso(x))};
+$("#prev").onclick=()=>shift(-1);$("#next").onclick=()=>shift(1);
+$("#today").onclick=()=>go(iso(new Date()));
+$("#date").onchange=e=>e.target.value&&go(e.target.value);
+$("#menu").onclick=()=>{
+  const ks=Object.keys(db).filter(k=>hasData(db[k])).sort();
+  $("#from").value=ks[0]||cur;$("#to").value=ks[ks.length-1]||cur;dlg.showModal()};
+const dlg=$("#dlg");
+
+/* ---------- export ---------- */
+function download(name,mime,content){
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([content],{type:mime}));
+  a.download=name;document.body.appendChild(a);a.click();a.remove();toast("Descargado: "+name)}
+function dayDoc(d){
+  const box=b=>b?"&#9745;":"&#9744;";
+  const fmtDate=new Date(d.date+"T12:00:00").toLocaleDateString("es-ES",{day:"2-digit",month:"2-digit",year:"numeric"});
+  const L=dayLetter(d.date);
+  const dayRow=DAYS.map((x,i)=>i===L?`<b style="border:1px solid #000;padding:0 3px">${x}</b>`:x).join(" ");
+  const sleep=SLEEP.map(s=>d.sleep===s?`<b><u>${s}</u></b>`:s).join(" / ");
+  let t=`<div class="pg"><h1>DAILY FOOD &amp; FEELINGS DIARY</h1>
+  <p><b>DATE:</b> ${fmtDate} &nbsp; <b>DAY:</b> ${dayRow} &nbsp;&nbsp; <b>WAKE TIME:</b> ${esc(d.wake)||"____"} &nbsp; <b>BEDTIME:</b> ${esc(d.bed)||"____"} &nbsp; <b>SLEEP QUALITY:</b> ${sleep}</p>
+  <p><b>TODAY'S NUTRITION GOAL:</b> ${esc(d.goal)}</p>
+  <table class="m"><tr><th></th><th width="150">WHAT I ATE</th><th width="120">TIME / I ATE BECAUSE</th><th width="105">BEFORE EATING</th><th></th>${SYMS.map(s=>`<th class="s">${s}</th>`).join("")}<th width="110">OTHER NOTES</th></tr>`;
+  d.meals.forEach((m,i)=>{
+    const empty=!m.ate&&!m.time&&!m.why.length&&!m.hunger&&m.mood<0&&!m.notes&&!m.s0.some(Boolean)&&!m.s1.some(Boolean);
+    const why=`<b>TIME:</b> ${esc(m.time)||"____"}<br>`+REASONS.map(r=>`${box(m.why.includes(r))} ${r}`).join("<br>");
+    const hun=`<b>HUNGER:</b> `+[1,2,3,4,5,6,7].map(n=>m.hunger===n?`<b style="border:1px solid #000">&nbsp;${n}&nbsp;</b>`:n).join(" ")+`<br><small>Not hungry … Starving!</small><br><b>MOOD:</b> `+MOODS.map((e,j)=>m.mood===j?`<span style="border:1px solid #000">${e}</span>`:e).join(" ");
+    const mk=a=>a.map(v=>`<td class="c">${box(v)}</td>`).join("");
+    t+=`<tr><td rowspan="2" class="lab">MEAL ${i+1}</td><td rowspan="2">${esc(m.ate).replace(/\n/g,"<br>")}</td><td rowspan="2">${why}</td><td rowspan="2">${hun}</td><td><small>Directly after</small></td>${mk(m.s0)}<td rowspan="2">${esc(m.notes).replace(/\n/g,"<br>")}</td></tr>
+    <tr><td><small>2-3 hours after</small></td>${mk(m.s1)}</tr>`;
+  });
+  t+=`</table>
+  <table class="b"><tr>
+   <td><b>VEGETABLE SERVINGS</b><br>Total: ${d.veg}</td><td><b>FRUIT SERVINGS</b><br>Total: ${d.fruit}</td>
+   <td><b>WATER INTAKE</b><br>Amount: ${esc(d.water)}</td><td><b>VITAMINS</b><br>${box(d.vit==="Yes")} Yes &nbsp; ${box(d.vit==="No")} No</td>
+   <td><b>FRUIT &amp; VEGETABLE COLOURS</b><br>${COLOURS.map(([c])=>`${box(d.colours.includes(c))} ${c}`).join(" &nbsp; ")}</td></tr></table>
+  <table class="b"><tr><td width="33%"><b>NUTRITION WINS TODAY</b><br>${esc(d.wins).replace(/\n/g,"<br>")}</td>
+   <td width="33%"><b>CHALLENGES &amp; LEARNING</b><br>${esc(d.chal).replace(/\n/g,"<br>")}</td>
+   <td><b>HOW WILL YOU UP YOUR NUTRITION GAME TOMORROW?</b><br>${esc(d.tomorrow).replace(/\n/g,"<br>")}</td></tr></table></div>`;
+  return t;
+}
+const CSS=`@page{size:A4 landscape;margin:1cm}body{font-family:Calibri,Arial,sans-serif;font-size:9pt;color:#243b47}
+h1{font-size:16pt;margin:0 0 4pt}p{margin:3pt 0}table{border-collapse:collapse;width:100%}
+td,th{border:1px solid #9fb0b8;padding:3pt;vertical-align:top;font-size:8pt}th{background:#e6eef0}
+th.s{width:30pt;font-size:7pt}td.c{text-align:center;font-size:10pt}td.lab{background:#e6eef0;font-weight:bold;text-align:center}
+table.b{margin-top:6pt}.pg{page-break-after:always}`;
+function wordDoc(days){
+  const body=days.map(dayDoc).join("");
+  return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>Food &amp; Feelings Diary</title>
+<!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View></w:WordDocument></xml><![endif]--><style>${CSS}</style></head><body>${body}</body></html>`;
+}
+const sorted=()=>Object.values(db).filter(hasData).sort((a,b)=>a.date<b.date?-1:1);
+function exp(days,name){if(!days.length){toast("No hay días con datos");return}download(name,"application/msword",wordDoc(days))}
+$("#expDay").onclick=()=>exp([day()],`diario-${cur}.doc`);
+$("#expRange").onclick=()=>exp(sorted().filter(d=>d.date>=$("#from").value&&d.date<=$("#to").value),`diario-${$("#from").value}_a_${$("#to").value}.doc`);
+$("#expAll").onclick=()=>exp(sorted(),"diario-completo.doc");
+$("#expCsv").onclick=()=>{
+  const q=v=>`"${String(v).replace(/"/g,'""')}"`;
+  const head=["Date","Wake","Bed","Sleep","Goal","Meal","Time","What I ate","Because","Hunger","Mood",...SYMS.map(s=>"After: "+s),...SYMS.map(s=>"2-3h: "+s),"Notes","Veg","Fruit","Water","Vitamins","Colours","Wins","Challenges","Tomorrow"];
+  const rows=[head.map(q).join(",")];
+  sorted().forEach(d=>d.meals.forEach((m,i)=>{
+    rows.push([d.date,d.wake,d.bed,d.sleep,d.goal,i+1,m.time,m.ate,m.why.join("; "),m.hunger||"",m.mood<0?"":m.mood+1,...m.s0.map(v=>v?1:0),...m.s1.map(v=>v?1:0),m.notes,d.veg,d.fruit,d.water,d.vit,d.colours.join("; "),d.wins,d.chal,d.tomorrow].map(q).join(","))}));
+  download("diario.csv","text/csv;charset=utf-8","﻿"+rows.join("\r\n"))};
+$("#print").onclick=()=>{
+  const w=window.open("","_blank");if(!w){toast("Permite ventanas emergentes");return}
+  w.document.write(`<html><head><meta charset="utf-8"><style>${CSS}</style></head><body>${dayDoc(day())}</body></html>`);
+  w.document.close();setTimeout(()=>w.print(),300)};
+$("#bk").onclick=()=>download(`copia-diario-${iso(new Date())}.json`,"application/json",JSON.stringify(db));
+$("#rs").onclick=()=>$("#file").click();
+$("#file").onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();
+  r.onload=()=>{try{const o=JSON.parse(r.result);db={...db,...o};save();render();toast("Copia restaurada");dlg.close()}catch(x){toast("Archivo no válido")}};r.readAsText(f)};
+$("#del").onclick=()=>{if(confirm("¿Borrar todo lo de este día?")){delete db[cur];save();render();dlg.close()}};
+$("#copyPrev").onclick=()=>{
+  const p=Object.keys(db).filter(k=>k<cur&&hasData(db[k])).sort().pop();
+  if(!p){toast("No hay día anterior");return}
+  const d=day();d.goal=d.goal||db[p].goal;d.vit=d.vit||db[p].vit;save();render();dlg.close();toast("Copiado de "+p)};
+render();
+</script>
+</body>
+</html>
